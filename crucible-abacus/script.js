@@ -9,6 +9,11 @@ const gameState = {
   gearSprite: null,
   gearAngle: 0,
   embers: [],
+  level: 1,
+  targetValue: 42,
+  moves: 0,
+  maxMoves: 12,
+  score: 0,
   abacus: {
     x: 150,
     y: 72,
@@ -251,6 +256,26 @@ function drawEmbers(ctx) {
   }
 }
 
+function calculateAbacusTotal() {
+  return gameState.abacus.rods.reduce((sum, rod) => sum + rod.active * rod.place, 0);
+}
+
+function updateLevelHUD() {
+  const movesEl = document.getElementById('level-moves');
+  const scoreEl = document.getElementById('level-score');
+  const targetEl = document.getElementById('level-target');
+  const statusEl = document.getElementById('status-text');
+  const total = calculateAbacusTotal();
+
+  if (movesEl) movesEl.textContent = `${gameState.moves} / ${gameState.maxMoves}`;
+  if (targetEl) targetEl.textContent = `${gameState.targetValue}`;
+  if (scoreEl) scoreEl.textContent = String(gameState.score).padStart(4, '0');
+
+  if (statusEl && gameState.status === 'active') {
+    statusEl.textContent = total === gameState.targetValue ? 'ALLOY BALANCED' : 'FURNACE ACTIVE';
+  }
+}
+
 function drawAbacus(ctx) {
   const { x, y, width, height, rods } = gameState.abacus;
   const padX = 56;
@@ -336,7 +361,26 @@ function drawAbacus(ctx) {
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
+
+    // Column sum readout
+    const colSum = rod.active * rod.place;
+    ctx.fillStyle = colSum > 0 ? '#ffd166' : '#647087';
+    ctx.font = 'bold 12px "Segoe UI", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`= ${colSum}`, rodEndX + 8, ry);
   });
+
+  // Total sum & balance status bar
+  const total = calculateAbacusTotal();
+  const isBalanced = total === gameState.targetValue;
+  ctx.fillStyle = isBalanced ? '#ffd166' : '#f4f1ea';
+  ctx.font = 'bold 14px "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(
+    `CRUCIBLE SUM: ${total}   |   TARGET: ${gameState.targetValue}   ${isBalanced ? '[BALANCED]' : ''}`,
+    x + width / 2,
+    y + height - 16
+  );
 }
 
 function render() {
@@ -413,8 +457,13 @@ function updateRodFromX(rodIdx, mx) {
   const rodStartX = x + 56;
   const rodEndX = x + width - 26;
   const rod = rods[rodIdx];
+  const prev = rod.active;
   const ratio = (mx - rodStartX) / (rodEndX - rodStartX);
   rod.active = Math.max(0, Math.min(rod.count, Math.round(ratio * rod.count)));
+  if (rod.active !== prev) {
+    gameState.moves += 1;
+    updateLevelHUD();
+  }
 }
 
 function handlePointerDown(event) {
@@ -456,10 +505,18 @@ function handleKeyDown(event) {
     abacus.selectedRod = (abacus.selectedRod + 1) % abacus.rods.length;
   } else if (event.key === 'ArrowRight' || event.key === 'd' || event.key === 'D') {
     event.preventDefault();
-    rod.active = Math.min(rod.count, rod.active + 1);
+    if (rod.active < rod.count) {
+      rod.active += 1;
+      gameState.moves += 1;
+      updateLevelHUD();
+    }
   } else if (event.key === 'ArrowLeft' || event.key === 'a' || event.key === 'A') {
     event.preventDefault();
-    rod.active = Math.max(0, rod.active - 1);
+    if (rod.active > 0) {
+      rod.active -= 1;
+      gameState.moves += 1;
+      updateLevelHUD();
+    }
   }
 }
 

@@ -182,12 +182,23 @@ body {
 .game-board {
   flex: 1;
   min-height: 380px;
-  padding: 1.5rem;
+  padding: 0.75rem;
   display: flex;
   align-items: center;
   justify-content: center;
   background:
     radial-gradient(circle at center, rgba(255, 94, 26, 0.08) 0%, transparent 65%);
+}
+
+#game-canvas {
+  width: 100%;
+  height: auto;
+  max-width: 800px;
+  aspect-ratio: 16 / 9;
+  display: block;
+  border-radius: 6px;
+  border: 1px solid var(--iron-border);
+  background-color: #0b0d13;
 }
 
 .crucible-placeholder {

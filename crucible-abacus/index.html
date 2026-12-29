@@ -3,18 +3,77 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Crucible Abacus</title>
+  <title>CRUCIBLE ABACUS</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <main id="app" class="game-container">
-    <header class="game-header">
-      <h1>Crucible Abacus</h1>
-      <p id="status-text" class="status-text">Initializing...</p>
+  <div class="foundry-backdrop" aria-hidden="true"></div>
+
+  <main id="app" class="foundry-shell">
+    <header class="foundry-header">
+      <div class="title-block">
+        <span class="foundry-tag">FORGE-UNIT // 09</span>
+        <h1 class="game-title">CRUCIBLE ABACUS</h1>
+      </div>
+      <div class="header-controls">
+        <span id="status-text" class="status-badge">FURNACE STANDBY</span>
+        <button id="start-btn" class="molten-btn" type="button">IGNITE &amp; START</button>
+      </div>
     </header>
-    <section id="game-board" class="game-board" aria-label="Crucible Abacus Board">
-      <!-- Game environment will be rendered here -->
-    </section>
+
+    <div class="foundry-grid">
+      <section class="game-screen-panel" aria-label="Game Screen">
+        <div class="panel-bar">
+          <span class="panel-label">CRUCIBLE CHAMBER</span>
+          <span class="heat-indicator">TEMP: 1,450&deg;C</span>
+        </div>
+        <div id="game-board" class="game-board">
+          <div class="crucible-placeholder">
+            <div class="molten-core"></div>
+            <p>Awaiting ignition. Press <strong>IGNITE &amp; START</strong> to begin.</p>
+          </div>
+        </div>
+      </section>
+
+      <aside class="side-panels">
+        <section class="info-panel level-panel" aria-label="Level Information">
+          <div class="panel-bar">
+            <span class="panel-label">LEVEL INFORMATION</span>
+            <span class="rivet"></span>
+          </div>
+          <div class="level-stats">
+            <div class="stat-row">
+              <span class="stat-key">CURRENT LEVEL</span>
+              <span id="level-number" class="stat-val molten-text">01 — IRON INGOT</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-key">TARGET VALUE</span>
+              <span id="level-target" class="stat-val">42</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-key">MOVES</span>
+              <span id="level-moves" class="stat-val">0 / 12</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-key">ALLOY SCORE</span>
+              <span id="level-score" class="stat-val">0000</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="info-panel instructions-panel" aria-label="Instructions">
+          <div class="panel-bar">
+            <span class="panel-label">FOUNDRY INSTRUCTIONS</span>
+            <span class="rivet"></span>
+          </div>
+          <ul class="instructions-list">
+            <li>Slide molten beads along the iron rods to match the target alloy value.</li>
+            <li>Upper deck beads carry <strong>5x</strong> thermal weight; lower deck beads carry <strong>1x</strong>.</li>
+            <li>Complete the target within the move limit before the crucible cools.</li>
+          </ul>
+        </section>
+      </aside>
+    </div>
   </main>
 
   <script src="script.js"></script>

@@ -14,11 +14,13 @@ const gameState = {
     y: 72,
     width: 500,
     height: 290,
+    selectedRod: 3,
+    draggingRod: null,
     rods: [
-      { label: '1000s', place: 1000, count: 9, active: 0 },
-      { label: '100s', place: 100, count: 9, active: 0 },
-      { label: '10s', place: 10, count: 9, active: 4 },
-      { label: '1s', place: 1, count: 9, active: 2 },
+      { label: '1000s', place: 1000, count: 9, active: 0, visualActive: 0 },
+      { label: '100s', place: 100, count: 9, active: 0, visualActive: 0 },
+      { label: '10s', place: 10, count: 9, active: 4, visualActive: 4 },
+      { label: '1s', place: 1, count: 9, active: 2, visualActive: 2 },
     ],
   },
 };
@@ -281,31 +283,39 @@ function drawAbacus(ctx) {
 
   rods.forEach((rod, idx) => {
     const ry = y + 36 + idx * rowStep;
+    const isSelected = idx === gameState.abacus.selectedRod;
+
+    // Highlight selected rod
+    if (isSelected) {
+      ctx.fillStyle = 'rgba(255, 154, 31, 0.08)';
+      ctx.fillRect(x + 10, ry - 18, width - 20, 36);
+    }
 
     // Column/place-value label
-    ctx.fillStyle = '#ffd166';
+    ctx.fillStyle = isSelected ? '#ffffff' : '#ffd166';
     ctx.font = 'bold 12px "Segoe UI", sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillText(rod.label, rodStartX - 20, ry);
 
     // Horizontal iron rod
-    ctx.strokeStyle = '#525e78';
+    ctx.strokeStyle = isSelected ? '#8b95a8' : '#525e78';
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(rodStartX, ry);
     ctx.lineTo(rodEndX, ry);
     ctx.stroke();
 
-    // Draw 9 movable molten-slag beads along the rod
+    // Draw 9 movable molten-slag beads with smooth sliding alignment
     const beadR = 11;
     const spacing = 26;
+    const activeSpan = rodEndX - rodStartX - 32 - (rod.count - 1) * spacing;
     for (let b = 0; b < rod.count; b++) {
       const isActive = b < rod.active;
-      // Active beads slide to the right; inactive beads rest on the left
-      const bx = isActive
-        ? rodEndX - 16 - (rod.active - 1 - b) * spacing
-        : rodStartX + 16 + b * spacing;
+      const leftX = rodStartX + 16 + b * spacing;
+      const rightX = leftX + activeSpan;
+      const targetT = Math.max(0, Math.min(1, rod.visualActive - b));
+      const bx = leftX + (rightX - leftX) * targetT;
 
       const grad = ctx.createRadialGradient(bx - 3, ry - 3, 2, bx, ry, beadR);
       if (isActive) {
@@ -345,6 +355,11 @@ function render() {
 function animate() {
   const speed = gameState.status === 'active' ? 0.015 : 0.004;
   gameState.gearAngle += speed;
+
+  for (const rod of gameState.abacus.rods) {
+    rod.visualActive += (rod.active - rod.visualActive) * 0.22;
+  }
+
   render();
   requestAnimationFrame(animate);
 }
@@ -377,30 +392,75 @@ function initGame() {
     });
   }
 
-  gameState.canvas.addEventListener('click', handleAbacusClick);
+  gameState.canvas.addEventListener('pointerdown', handlePointerDown);
+  window.addEventListener('pointermove', handlePointerMove);
+  window.addEventListener('pointerup', handlePointerUp);
+  window.addEventListener('keydown', handleKeyDown);
 
   requestAnimationFrame(animate);
 }
 
-function handleAbacusClick(event) {
+function getLogicalCoords(event) {
   const rect = gameState.canvas.getBoundingClientRect();
-  const scaleX = LOGICAL_WIDTH / rect.width;
-  const scaleY = LOGICAL_HEIGHT / rect.height;
-  const mx = (event.clientX - rect.left) * scaleX;
-  const my = (event.clientY - rect.top) * scaleY;
+  return {
+    mx: ((event.clientX - rect.left) * LOGICAL_WIDTH) / rect.width,
+    my: ((event.clientY - rect.top) * LOGICAL_HEIGHT) / rect.height,
+  };
+}
 
+function updateRodFromX(rodIdx, mx) {
+  const { x, width, rods } = gameState.abacus;
+  const rodStartX = x + 56;
+  const rodEndX = x + width - 26;
+  const rod = rods[rodIdx];
+  const ratio = (mx - rodStartX) / (rodEndX - rodStartX);
+  rod.active = Math.max(0, Math.min(rod.count, Math.round(ratio * rod.count)));
+}
+
+function handlePointerDown(event) {
+  const { mx, my } = getLogicalCoords(event);
   const { x, y, width, height, rods } = gameState.abacus;
   const rodStartX = x + 56;
   const rodEndX = x + width - 26;
   const rowStep = height / (rods.length + 0.6);
 
-  rods.forEach((rod, idx) => {
+  rods.forEach((_, idx) => {
     const ry = y + 36 + idx * rowStep;
-    if (Math.abs(my - ry) <= 16 && mx >= rodStartX && mx <= rodEndX) {
-      const ratio = (mx - rodStartX) / (rodEndX - rodStartX);
-      rod.active = Math.max(0, Math.min(rod.count, Math.round(ratio * rod.count)));
+    if (Math.abs(my - ry) <= 18 && mx >= rodStartX && mx <= rodEndX) {
+      gameState.abacus.selectedRod = idx;
+      gameState.abacus.draggingRod = idx;
+      updateRodFromX(idx, mx);
     }
   });
+}
+
+function handlePointerMove(event) {
+  if (gameState.abacus.draggingRod === null) return;
+  const { mx } = getLogicalCoords(event);
+  updateRodFromX(gameState.abacus.draggingRod, mx);
+}
+
+function handlePointerUp() {
+  gameState.abacus.draggingRod = null;
+}
+
+function handleKeyDown(event) {
+  const abacus = gameState.abacus;
+  const rod = abacus.rods[abacus.selectedRod];
+
+  if (event.key === 'ArrowUp' || event.key === 'w' || event.key === 'W') {
+    event.preventDefault();
+    abacus.selectedRod = (abacus.selectedRod - 1 + abacus.rods.length) % abacus.rods.length;
+  } else if (event.key === 'ArrowDown' || event.key === 's' || event.key === 'S') {
+    event.preventDefault();
+    abacus.selectedRod = (abacus.selectedRod + 1) % abacus.rods.length;
+  } else if (event.key === 'ArrowRight' || event.key === 'd' || event.key === 'D') {
+    event.preventDefault();
+    rod.active = Math.min(rod.count, rod.active + 1);
+  } else if (event.key === 'ArrowLeft' || event.key === 'a' || event.key === 'A') {
+    event.preventDefault();
+    rod.active = Math.max(0, rod.active - 1);
+  }
 }
 
 document.addEventListener('DOMContentLoaded', initGame);

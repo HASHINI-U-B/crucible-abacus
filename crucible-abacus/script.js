@@ -6,7 +6,59 @@ const gameState = {
   status: 'standby',
   canvas: null,
   ctx: null,
+  gearSprite: null,
+  gearAngle: 0,
+  embers: [],
 };
+
+function createGearSprite(radius, teeth, color) {
+  const size = (radius + 10) * 2;
+  const offscreen = document.createElement('canvas');
+  offscreen.width = size;
+  offscreen.height = size;
+  const octx = offscreen.getContext('2d');
+  const cx = size / 2;
+  const cy = size / 2;
+
+  octx.fillStyle = color;
+  octx.strokeStyle = '#3b4459';
+  octx.lineWidth = 2;
+
+  // Gear teeth
+  for (let i = 0; i < teeth; i++) {
+    const angle = (i / teeth) * Math.PI * 2;
+    octx.save();
+    octx.translate(cx, cy);
+    octx.rotate(angle);
+    octx.fillRect(-5, -radius - 6, 10, 10);
+    octx.restore();
+  }
+
+  // Outer ring
+  octx.beginPath();
+  octx.arc(cx, cy, radius, 0, Math.PI * 2);
+  octx.fill();
+  octx.stroke();
+
+  // Inner hub
+  octx.fillStyle = '#0f131c';
+  octx.beginPath();
+  octx.arc(cx, cy, radius * 0.42, 0, Math.PI * 2);
+  octx.fill();
+  octx.stroke();
+
+  return offscreen;
+}
+
+function initEmbers() {
+  gameState.embers = Array.from({ length: 24 }, () => ({
+    x: 120 + Math.random() * (LOGICAL_WIDTH - 240),
+    y: 120 + Math.random() * (LOGICAL_HEIGHT - 160),
+    r: 1.2 + Math.random() * 2.2,
+    vy: 0.25 + Math.random() * 0.55,
+    alpha: 0.35 + Math.random() * 0.65,
+  }));
+}
 
 function configureCanvas() {
   const canvas = document.getElementById('game-canvas');
@@ -24,77 +76,184 @@ function configureCanvas() {
   return ctx;
 }
 
-function drawSmeltingHall(ctx) {
+function drawGlowingBackground(ctx) {
   const w = LOGICAL_WIDTH;
   const h = LOGICAL_HEIGHT;
 
-  // 1. Dark industrial hall background
   const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
-  bgGrad.addColorStop(0, '#0a0c12');
-  bgGrad.addColorStop(0.65, '#131722');
-  bgGrad.addColorStop(1, '#1a120d');
+  bgGrad.addColorStop(0, '#080a0f');
+  bgGrad.addColorStop(0.6, '#121622');
+  bgGrad.addColorStop(1, '#1d120c');
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, w, h);
 
-  // 2. Ambient molten glow from the furnace
-  const glow = ctx.createRadialGradient(w / 2, h - 60, 20, w / 2, h - 60, 280);
-  glow.addColorStop(0, 'rgba(255, 110, 30, 0.35)');
-  glow.addColorStop(0.5, 'rgba(255, 94, 26, 0.12)');
+  // Central furnace heat glow
+  const glow = ctx.createRadialGradient(w / 2, h - 85, 25, w / 2, h - 85, 340);
+  glow.addColorStop(0, 'rgba(255, 110, 30, 0.42)');
+  glow.addColorStop(0.45, 'rgba(255, 94, 26, 0.14)');
   glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, w, h);
+}
 
-  // 3. Structural steel pillars & overhead girder
-  ctx.fillStyle = '#1c212e';
-  ctx.fillRect(0, 0, w, 28); // top beam
-  ctx.fillRect(36, 28, 28, h - 78); // left pillar
-  ctx.fillRect(w - 64, 28, 28, h - 78); // right pillar
+function drawMachinery(ctx) {
+  const w = LOGICAL_WIDTH;
 
-  // Rivets on top beam
-  ctx.fillStyle = '#333c4f';
+  // Overhead steel girder
+  ctx.fillStyle = '#1b202d';
+  ctx.fillRect(0, 0, w, 26);
+  ctx.fillStyle = '#313a4d';
   for (let x = 24; x < w; x += 48) {
     ctx.beginPath();
-    ctx.arc(x, 14, 3, 0, Math.PI * 2);
+    ctx.arc(x, 13, 3, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // 4. Furnace arch in the center background
-  ctx.fillStyle = '#10131b';
-  ctx.strokeStyle = '#2d3548';
-  ctx.lineWidth = 4;
+  // Left & right industrial pipes
+  ctx.fillStyle = '#222838';
+  ctx.fillRect(72, 26, 16, 220);
+  ctx.fillRect(w - 88, 26, 16, 220);
+
+  // Rotating gear sprites
+  if (gameState.gearSprite) {
+    const sprite = gameState.gearSprite;
+    const drawGear = (x, y, dir) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(gameState.gearAngle * dir);
+      ctx.drawImage(sprite, -sprite.width / 2, -sprite.height / 2);
+      ctx.restore();
+    };
+    drawGear(115, 95, 1);
+    drawGear(165, 130, -1);
+    drawGear(w - 115, 95, -1);
+  }
+}
+
+function drawFurnace(ctx) {
+  const cx = LOGICAL_WIDTH / 2;
+  const baseY = LOGICAL_HEIGHT - 64;
+
+  // Chimney exhaust
+  ctx.fillStyle = '#191e2a';
+  ctx.fillRect(cx - 48, 26, 96, 130);
+  ctx.strokeStyle = '#2e374b';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(cx - 48, 26, 96, 130);
+
+  // Main furnace housing
+  ctx.fillStyle = '#151924';
   ctx.beginPath();
-  ctx.arc(w / 2, h - 50, 120, Math.PI, 0);
-  ctx.lineTo(w / 2 + 120, h - 50);
-  ctx.lineTo(w / 2 - 120, h - 50);
+  ctx.moveTo(cx - 140, baseY);
+  ctx.lineTo(cx - 115, 156);
+  ctx.lineTo(cx + 115, 156);
+  ctx.lineTo(cx + 140, baseY);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Molten pool inside furnace
-  const poolGrad = ctx.createLinearGradient(w / 2 - 90, h - 90, w / 2 + 90, h - 50);
-  poolGrad.addColorStop(0, '#ff5e1a');
-  poolGrad.addColorStop(0.5, '#ffd166');
-  poolGrad.addColorStop(1, '#ff5e1a');
-  ctx.fillStyle = poolGrad;
+  // Glowing furnace arch
+  ctx.fillStyle = '#0c0e14';
   ctx.beginPath();
-  ctx.arc(w / 2, h - 50, 88, Math.PI, 0);
+  ctx.arc(cx, baseY, 82, Math.PI, 0);
   ctx.closePath();
   ctx.fill();
-
-  // 5. Foundry floor platform
-  ctx.fillStyle = '#181c26';
-  ctx.fillRect(0, h - 50, w, 50);
   ctx.strokeStyle = '#ff9a1f';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Molten core inside arch
+  const coreGrad = ctx.createRadialGradient(cx, baseY - 12, 8, cx, baseY - 12, 72);
+  coreGrad.addColorStop(0, '#fff3b0');
+  coreGrad.addColorStop(0.45, '#ff9a1f');
+  coreGrad.addColorStop(1, '#ff5e1a');
+  ctx.fillStyle = coreGrad;
+  ctx.beginPath();
+  ctx.arc(cx, baseY, 68, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawMetalPlatforms(ctx) {
+  const w = LOGICAL_WIDTH;
+  const h = LOGICAL_HEIGHT;
+
+  // Left & right elevated catwalks
+  ctx.fillStyle = '#202636';
+  ctx.fillRect(0, 210, 210, 14);
+  ctx.fillRect(w - 210, 210, 210, 14);
+
+  // Catwalk railings
+  ctx.strokeStyle = '#3b4459';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(0, h - 50);
-  ctx.lineTo(w, h - 50);
+  ctx.moveTo(0, 188);
+  ctx.lineTo(205, 188);
+  ctx.moveTo(w - 205, 188);
+  ctx.lineTo(w, 188);
+  ctx.stroke();
+
+  // Main foundry floor
+  ctx.fillStyle = '#181c26';
+  ctx.fillRect(0, h - 64, w, 64);
+  ctx.strokeStyle = '#313a4d';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, h - 64);
+  ctx.lineTo(w, h - 64);
   ctx.stroke();
 }
 
+function drawSlagChannels(ctx) {
+  const w = LOGICAL_WIDTH;
+  const h = LOGICAL_HEIGHT;
+  const channelY = h - 36;
+
+  // Recessed iron trench
+  ctx.fillStyle = '#0c0e14';
+  ctx.fillRect(40, channelY - 4, w - 80, 18);
+
+  // Glowing molten slag stream
+  const slagGrad = ctx.createLinearGradient(40, channelY, w - 40, channelY);
+  slagGrad.addColorStop(0, '#ff5e1a');
+  slagGrad.addColorStop(0.5, '#ffd166');
+  slagGrad.addColorStop(1, '#ff5e1a');
+  ctx.fillStyle = slagGrad;
+  ctx.fillRect(46, channelY, w - 92, 10);
+}
+
+function drawEmbers(ctx) {
+  for (const ember of gameState.embers) {
+    ctx.fillStyle = `rgba(255, 180, 70, ${ember.alpha})`;
+    ctx.beginPath();
+    ctx.arc(ember.x, ember.y, ember.r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ember.y -= ember.vy;
+    if (ember.y < 36) {
+      ember.y = LOGICAL_HEIGHT - 70;
+      ember.x = 120 + Math.random() * (LOGICAL_WIDTH - 240);
+    }
+  }
+}
+
 function render() {
-  if (!gameState.ctx) return;
-  drawSmeltingHall(gameState.ctx);
+  const ctx = gameState.ctx;
+  if (!ctx) return;
+
+  drawGlowingBackground(ctx);
+  drawMachinery(ctx);
+  drawFurnace(ctx);
+  drawMetalPlatforms(ctx);
+  drawSlagChannels(ctx);
+  drawEmbers(ctx);
+}
+
+function animate() {
+  const speed = gameState.status === 'active' ? 0.015 : 0.004;
+  gameState.gearAngle += speed;
+  render();
+  requestAnimationFrame(animate);
 }
 
 function handleResize() {
@@ -112,8 +271,9 @@ function initGame() {
     return;
   }
 
+  gameState.gearSprite = createGearSprite(26, 10, '#272e3f');
+  initEmbers();
   gameState.initialized = true;
-  render();
 
   window.addEventListener('resize', handleResize);
 
@@ -121,9 +281,10 @@ function initGame() {
     startBtn.addEventListener('click', () => {
       gameState.status = 'active';
       statusEl.textContent = 'FURNACE ACTIVE';
-      render();
     });
   }
+
+  requestAnimationFrame(animate);
 }
 
 document.addEventListener('DOMContentLoaded', initGame);

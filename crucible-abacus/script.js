@@ -9,6 +9,18 @@ const gameState = {
   gearSprite: null,
   gearAngle: 0,
   embers: [],
+  abacus: {
+    x: 150,
+    y: 72,
+    width: 500,
+    height: 290,
+    rods: [
+      { label: '1000s', place: 1000, count: 9, active: 0 },
+      { label: '100s', place: 100, count: 9, active: 0 },
+      { label: '10s', place: 10, count: 9, active: 4 },
+      { label: '1s', place: 1, count: 9, active: 2 },
+    ],
+  },
 };
 
 function createGearSprite(radius, teeth, color) {
@@ -237,6 +249,86 @@ function drawEmbers(ctx) {
   }
 }
 
+function drawAbacus(ctx) {
+  const { x, y, width, height, rods } = gameState.abacus;
+  const padX = 56;
+  const rodStartX = x + padX;
+  const rodEndX = x + width - 26;
+  const rodWidth = rodEndX - rodStartX;
+  const rowStep = height / (rods.length + 0.6);
+
+  // Cast-iron abacus frame
+  ctx.fillStyle = 'rgba(15, 18, 26, 0.88)';
+  ctx.strokeStyle = '#3c465c';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, height, 10);
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner molten rim
+  ctx.strokeStyle = 'rgba(255, 154, 31, 0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(x + 6, y + 6, width - 12, height - 12);
+
+  // Vertical separator between place-value labels and bead rods
+  ctx.strokeStyle = '#2d3548';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(rodStartX - 12, y + 12);
+  ctx.lineTo(rodStartX - 12, y + height - 12);
+  ctx.stroke();
+
+  rods.forEach((rod, idx) => {
+    const ry = y + 36 + idx * rowStep;
+
+    // Column/place-value label
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 12px "Segoe UI", sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(rod.label, rodStartX - 20, ry);
+
+    // Horizontal iron rod
+    ctx.strokeStyle = '#525e78';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(rodStartX, ry);
+    ctx.lineTo(rodEndX, ry);
+    ctx.stroke();
+
+    // Draw 9 movable molten-slag beads along the rod
+    const beadR = 11;
+    const spacing = 26;
+    for (let b = 0; b < rod.count; b++) {
+      const isActive = b < rod.active;
+      // Active beads slide to the right; inactive beads rest on the left
+      const bx = isActive
+        ? rodEndX - 16 - (rod.active - 1 - b) * spacing
+        : rodStartX + 16 + b * spacing;
+
+      const grad = ctx.createRadialGradient(bx - 3, ry - 3, 2, bx, ry, beadR);
+      if (isActive) {
+        grad.addColorStop(0, '#fff3b0');
+        grad.addColorStop(0.5, '#ff9a1f');
+        grad.addColorStop(1, '#ff5e1a');
+      } else {
+        grad.addColorStop(0, '#4a5368');
+        grad.addColorStop(1, '#1d222e');
+      }
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(bx, ry, beadR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = isActive ? '#ffd166' : '#2e3648';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  });
+}
+
 function render() {
   const ctx = gameState.ctx;
   if (!ctx) return;
@@ -247,6 +339,7 @@ function render() {
   drawMetalPlatforms(ctx);
   drawSlagChannels(ctx);
   drawEmbers(ctx);
+  drawAbacus(ctx);
 }
 
 function animate() {
@@ -284,7 +377,30 @@ function initGame() {
     });
   }
 
+  gameState.canvas.addEventListener('click', handleAbacusClick);
+
   requestAnimationFrame(animate);
+}
+
+function handleAbacusClick(event) {
+  const rect = gameState.canvas.getBoundingClientRect();
+  const scaleX = LOGICAL_WIDTH / rect.width;
+  const scaleY = LOGICAL_HEIGHT / rect.height;
+  const mx = (event.clientX - rect.left) * scaleX;
+  const my = (event.clientY - rect.top) * scaleY;
+
+  const { x, y, width, height, rods } = gameState.abacus;
+  const rodStartX = x + 56;
+  const rodEndX = x + width - 26;
+  const rowStep = height / (rods.length + 0.6);
+
+  rods.forEach((rod, idx) => {
+    const ry = y + 36 + idx * rowStep;
+    if (Math.abs(my - ry) <= 16 && mx >= rodStartX && mx <= rodEndX) {
+      const ratio = (mx - rodStartX) / (rodEndX - rodStartX);
+      rod.active = Math.max(0, Math.min(rod.count, Math.round(ratio * rod.count)));
+    }
+  });
 }
 
 document.addEventListener('DOMContentLoaded', initGame);

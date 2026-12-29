@@ -260,13 +260,47 @@ function calculateAbacusTotal() {
   return gameState.abacus.rods.reduce((sum, rod) => sum + rod.active * rod.place, 0);
 }
 
+function generateTargetSum(level) {
+  const min = level === 1 ? 12 : level === 2 ? 120 : 1200;
+  const max = level === 1 ? 89 : level === 2 ? 899 : 8999;
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function resetAbacusBeads() {
+  for (const rod of gameState.abacus.rods) {
+    rod.active = 0;
+  }
+}
+
+function startLevel(level) {
+  gameState.level = level;
+  gameState.targetValue = generateTargetSum(level);
+  gameState.moves = 0;
+  gameState.maxMoves = 10 + level * 4;
+  resetAbacusBeads();
+  updateLevelHUD();
+}
+
+function checkLevelCompletion() {
+  if (gameState.status !== 'active') return;
+  if (calculateAbacusTotal() === gameState.targetValue) {
+    gameState.score += 100 * gameState.level;
+    startLevel(gameState.level + 1);
+  }
+}
+
 function updateLevelHUD() {
+  const levelEl = document.getElementById('level-number');
   const movesEl = document.getElementById('level-moves');
   const scoreEl = document.getElementById('level-score');
   const targetEl = document.getElementById('level-target');
   const statusEl = document.getElementById('status-text');
   const total = calculateAbacusTotal();
 
+  if (levelEl) {
+    const tier = gameState.level === 1 ? 'IRON INGOT' : gameState.level === 2 ? 'STEEL ALLOY' : 'TITANIUM CORE';
+    levelEl.textContent = `${String(gameState.level).padStart(2, '0')} — ${tier}`;
+  }
   if (movesEl) movesEl.textContent = `${gameState.moves} / ${gameState.maxMoves}`;
   if (targetEl) targetEl.textContent = `${gameState.targetValue}`;
   if (scoreEl) scoreEl.textContent = String(gameState.score).padStart(4, '0');
@@ -432,6 +466,8 @@ function initGame() {
   if (startBtn && statusEl) {
     startBtn.addEventListener('click', () => {
       gameState.status = 'active';
+      gameState.score = 0;
+      startLevel(1);
       statusEl.textContent = 'FURNACE ACTIVE';
     });
   }
@@ -463,6 +499,7 @@ function updateRodFromX(rodIdx, mx) {
   if (rod.active !== prev) {
     gameState.moves += 1;
     updateLevelHUD();
+    checkLevelCompletion();
   }
 }
 
@@ -509,6 +546,7 @@ function handleKeyDown(event) {
       rod.active += 1;
       gameState.moves += 1;
       updateLevelHUD();
+      checkLevelCompletion();
     }
   } else if (event.key === 'ArrowLeft' || event.key === 'a' || event.key === 'A') {
     event.preventDefault();
@@ -516,6 +554,7 @@ function handleKeyDown(event) {
       rod.active -= 1;
       gameState.moves += 1;
       updateLevelHUD();
+      checkLevelCompletion();
     }
   }
 }
